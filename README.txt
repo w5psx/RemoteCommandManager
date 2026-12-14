@@ -1,4 +1,4 @@
-REMOTE COMMAND MANAGER v1.2.3 — Windows / Linux
+REMOTE COMMAND MANAGER v1.2.4 — Windows / Linux
 Portable local SSH management; no cloud account.
 
 UPGRADE: Exit v1.0.0. Extract to a new writable folder. Copy devices.json
@@ -14,8 +14,13 @@ Double-click Launch-Windows.cmd, then Tools > Install requirements. This
 installs missing pywinpty, cryptography and Windows OpenSSH Client, with a graphical log
 and UAC only for OpenSSH. Internet access may be needed. Tailscale is optional.
 A frozen EXE must already include pywinpty; rebuild if it is missing.
-Build-Windows-EXE.cmd builds an executable in dist on Windows; it includes
-terminal assets and pywinpty. 
+Build-Windows-EXE.cmd builds into output using Python 3.14 x64.
+The standalone EXE includes its own Python, cryptography and Visual C++ DLLs.
+Tools > Check requirements tests Ed25519 verification. Install requirements
+can install the Microsoft-signed Visual C++ runtime and OpenSSH.
+If an older EXE cannot verify updates, verify the replacement on a trusted
+computer and replace just the EXE while closed. Keep publisher.pub and
+devices.json alongside it. Never bypass signature verification. 
 
 INTERACTIVE SHELLS: Check devices; click Connect interactive shells.
 A browser window on localhost opens. Click Connect checked in that window.

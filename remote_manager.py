@@ -6,6 +6,7 @@ from interactive import Console
 import requirements_gui
 import updater
 requirements_gui.refresh_path()
+requirements_gui.load_runtime()
 import json, pathlib, subprocess, threading, queue, shutil, os, sys, shlex, concurrent.futures, re, time
 ROOT=pathlib.Path(sys.executable if getattr(sys,'frozen',False) else __file__).resolve().parent
 CONFIG=ROOT/'devices.json'
@@ -323,7 +324,11 @@ class App:
  def requirements(self):
   if os.name=='nt':
    status=requirements_gui.checks(); msg='Python '+sys.version.split()[0]+' — Ready\nTkinter — Ready\n'+'\n'.join(k+': '+('Ready' if v else 'Missing or not usable') for k,v in status.items())+'\nTailscale: '+(shutil.which('tailscale') or 'Optional / not found')
-   messagebox.showinfo('Requirements',msg); return
+   if not requirements_gui.crypto_ready(): msg+='\n'+requirements_gui.crypto_error
+   if not all(status.values()) and messagebox.askyesno('Requirements',msg+'\n\nOpen the requirements installer?'):
+    self.install_requirements()
+   elif all(status.values()): messagebox.showinfo('Requirements',msg)
+   return
   messagebox.showinfo('Requirements','Python '+sys.version.split()[0]+' — Ready\nTkinter — Ready\n'+'\n'.join(f'{x}: {shutil.which(x) or "Not found"}' for x in ['ssh','ssh-keygen','tailscale'])+'\nLinux interactive terminals: built-in PTY.\nSigned updates (cryptography): '+('Ready' if requirements_gui.crypto_ready() else 'Missing'))
  def install_requirements(self):
   if os.name=='nt':requirements_gui.install(self.r)
@@ -344,6 +349,12 @@ def validate(d):
  if not 1<=int(d.get('port','22'))<=65535:raise ValueError('Invalid SSH port.')
  if d.get('key','').lower().endswith('.pub'):raise ValueError('Select the private SSH key, not the .pub public key.')
 if __name__=='__main__':
+ if sys.argv[1:]==['--verify-crypto']:
+  try:
+   requirements_gui.test_crypto()
+  except Exception:
+   sys.exit(1)
+  sys.exit(0)
  if len(sys.argv)==6 and sys.argv[1]=='--apply-update': updater.helper(sys.argv[2:])
  else:
   r=tk.Tk(); App(r)
