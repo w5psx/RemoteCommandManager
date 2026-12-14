@@ -9,7 +9,38 @@ from pathlib import Path
 from unittest.mock import patch
 from test_update import fixture, TAG, u
 
+def check_device_fields():
+    import remote_manager as manager
+    import tkinter as tk
+    from tkinter import ttk
+    root = tk.Tk()
+    try:
+        with patch.object(manager,'CONFIG',Path(tmp)/'empty.json'):
+            app = manager.App(root)
+            for dark in (True,False):
+                app.set_theme(dark)
+                app.edit()
+                root.update_idletasks()
+                dialog = root.grab_current()
+                fields = [w for w in dialog.winfo_children() if isinstance(w,ttk.Entry)]
+                assert len(fields)==7 and fields[4].get()=='22'
+                for entry in fields:
+                    entry.insert('end','sample')
+                    entry.selection_range(0,'end')
+                    assert entry.get().endswith('sample')
+                    for state in ((),('focus',)):
+                        def color(option):
+                            return root.winfo_rgb(ttk.Style(root).lookup('TEntry',option,state))
+                        assert color('foreground') != color('fieldbackground')
+                        assert color('insertcolor') == color('foreground')
+                        assert color('selectforeground') != color('selectbackground')
+                        assert color('fieldbackground') == root.winfo_rgb(app.colors[0])
+                dialog.destroy()
+    finally:
+        root.destroy()
+
 with tempfile.TemporaryDirectory() as tmp:
+    check_device_fields()
     root = Path(tmp)
     name = 'RemoteCommandManager-'+TAG+u.BINARY_SUFFIX
     candidate = root/name

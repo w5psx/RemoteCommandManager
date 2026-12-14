@@ -2,7 +2,7 @@
 import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request, zipfile
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
-VERSION = '1.2.4'
+VERSION = '1.2.5'
 REPOSITORY = 'w5psx/RemoteCommandManager'
 NAMESPACE = 'remote-command-manager-release-v1'
 TRUST_FILE = 'publisher.pub'

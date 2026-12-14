@@ -51,6 +51,10 @@ class App:
   footer=ttk.Frame(r,padding=8); footer.pack(fill='x'); ttk.Label(footer,textvariable=self.summary).pack(side='left'); self.progress=ttk.Progressbar(footer,length=230); self.progress.pack(side='right'); self.set_theme(False)
  def set_theme(self,dark):
   self.theme.set('Dark' if dark else 'Light'); s=ttk.Style(); s.theme_use('clam'); bg='#222b36' if dark else '#f1f4f8'; fg='#f1f5f9' if dark else '#182536'; field='#16202a' if dark else '#ffffff'; s.configure('.',background=bg,foreground=fg,font=('TkDefaultFont',10)); s.configure('TButton',padding=6,background='#42546a' if dark else '#dce6f2',foreground=fg); s.map('TButton',foreground=[('disabled','#8a94a2'),('active',fg)],background=[('active','#506780' if dark else '#c2d6ed')]); s.configure('Treeview',background=field,fieldbackground=field,foreground=fg,rowheight=26); s.configure('Treeview.Heading',font=('TkDefaultFont',10,'bold')); s.map('Treeview',background=[('selected','#305a85')],foreground=[('selected','white')]); s.configure('TCombobox',fieldbackground=field,foreground=fg); s.map('TCombobox',fieldbackground=[('readonly',field)],foreground=[('readonly',fg)]); self.r.configure(bg=bg); self.colors=(field,fg)
+  s.configure('TEntry',fieldbackground=field,foreground=fg,insertcolor=fg,
+              selectbackground='#305a85',selectforeground='#ffffff')
+  s.map('TEntry',fieldbackground=[('!disabled',field)],foreground=[('!disabled',fg)],
+        selectbackground=[('!disabled','#305a85')],selectforeground=[('!disabled','#ffffff')])
   for t in [self.cmd,*self.outputs.values()]: t.configure(bg=field,fg=fg,insertbackground=fg)
  def add_tab(self,name):
   if name in self.outputs:return
@@ -86,7 +90,7 @@ class App:
   if self.busy:return
   d=self.current() if existing else None
   if existing and not d:return messagebox.showinfo('Device','Highlight a device first.')
-  w=tk.Toplevel(self.r); w.title('Device profile'); w.transient(self.r); w.grab_set(); vals={}
+  w=tk.Toplevel(self.r); w.title('Device profile'); w.configure(background=self.r.cget('background')); w.transient(self.r); w.grab_set(); vals={}
   for i,(k,l,default) in enumerate([('name','Device name',''),('local','Local IP or hostname',''),('tail','Tailscale IP / DNS or routed LAN IP',''),('user','SSH username',''),('port','SSH port','22'),('key','Private key file (optional)',''),('group','Device group','')]):
    ttk.Label(w,text=l).grid(row=i,column=0,sticky='w',padx=10,pady=5); v=tk.StringVar(value=str(d.get(k,default) if d else default)); vals[k]=v; ttk.Entry(w,textvariable=v,width=48).grid(row=i,column=1,padx=10,pady=5)
    if k=='key':ttk.Button(w,text='Browse',command=lambda v=v:v.set(filedialog.askopenfilename(parent=w) or v.get())).grid(row=i,column=2)
