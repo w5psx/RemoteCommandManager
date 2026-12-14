@@ -1,4 +1,4 @@
-REMOTE COMMAND MANAGER v1.2.2 — Windows / Linux
+REMOTE COMMAND MANAGER v1.2.3 — Windows / Linux
 Portable local SSH management; no cloud account.
 
 UPGRADE: Exit v1.0.0. Extract to a new writable folder. Copy devices.json
@@ -15,7 +15,7 @@ installs missing pywinpty, cryptography and Windows OpenSSH Client, with a graph
 and UAC only for OpenSSH. Internet access may be needed. Tailscale is optional.
 A frozen EXE must already include pywinpty; rebuild if it is missing.
 Build-Windows-EXE.cmd builds an executable in dist on Windows; it includes
-terminal assets and pywinpty. Native Windows execution/build is not tested.
+terminal assets and pywinpty. 
 
 INTERACTIVE SHELLS: Check devices; click Connect interactive shells.
 A browser window on localhost opens. Click Connect checked in that window.
@@ -86,29 +86,22 @@ Automatic post-launch health checks/rollback are not implemented.
 The public signing key, once enrolled, and devices.json are preserved.
 Never publish devices.json, SSH keys, signing private keys, or logs.
 
-RELEASE OWNER: generate a separate passphrase-protected signing key on your
-own trusted computer, not on GitHub. Example on Ubuntu:
-  ssh-keygen -t ed25519 -a 100 -f ~/.ssh/rcm-release-signing -C rcm-release
-  ssh-keygen -lf ~/.ssh/rcm-release-signing.pub
-Enroll only the matching public key on each client after comparing fingerprints.
-Keep the private key offline when not signing and make a secure backup.
-Build and test Windows and Linux assets, then sign each final asset locally:
-  python3 sign-release.py ~/.ssh/rcm-release-signing RemoteCommandManager-v1.2.2.zip
-  python3 sign-release.py ~/.ssh/rcm-release-signing RemoteCommandManager-v1.2.2-windows-x64.exe
-Upload both packages and their .sig files to release tag v1.2.2. The version
-inside the application must match the tag. Never sign unreviewed binaries.
-The Windows EXE is built separately and is not supplied in this source ZIP.
-Manual bootstrap installation of v1.2.1 is required; do not use v1.2.0's updater.
+RELEASES
+GitHub Actions builds Windows x64, Linux x64 (Ubuntu 22.04 or compatible)
+and the portable source ZIP. Linux desktop users need OpenSSH, a browser
+and /usr/bin/python3 for interactive terminals. Make the Linux download
+executable before the first launch. Keep it in a writable folder.
 
-V1.2.2 GUI RELEASE SIGNING
-Tools > Trusted publisher (also opened by Check for updates if not enrolled).
-On ONE release-owner computer, choose Create and enroll signing key.
-Choose a strong passphrase. The encrypted key is saved under your user home
-.rcm-release-keys folder, outside the application. Keep a secure backup;
-never upload the private key. Export trusted public key to other computers
-and compare fingerprints independently before importing. Sign release package
-creates a detached .sig file from an explicitly selected ZIP or EXE. Publish
-the package and its signature together. No command prompt is required for
-key setup or signing. Existing trust is preserved; never create a new key on
-each client. GitHub publishing and native Windows testing remain separate.
-Manual installation of v1.2.2 is needed before a signed release exists.
+Ask Codex to release a reviewed version. Codex updates updater.VERSION,
+uploads only reviewed source files, checks the main build, then runs
+publish_release.py on the Windows signing computer with GitHub CLI signed in.
+Confirm the reviewed commit and fingerprint in the local passphrase dialog.
+The publisher uses the existing dist/publisher.pub and encrypted owner key.
+Only the three packages and detached Ed25519 signatures go to Releases.
+These signatures are for the application updater, not Windows Authenticode.
+Never enter a signing passphrase in chat or GitHub.
+
+Clients require an independently verified publisher.pub beside the program.
+Use Tools > Trusted publisher to import it once. Check for updates asks
+before downloading and again before closing sessions and restarting.
+Keep your signing key backed up securely outside the project.
