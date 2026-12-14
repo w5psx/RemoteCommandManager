@@ -1,0 +1,1 @@
+Repository write-access verification. No credentials or application configuration are included.
