@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Remote Command Manager local settings and signing material
+**/devices.json
+**/publisher.pub
+**/update-settings.json
+**/.rcm-release-keys/
+**/.ssh/
+**/rcm_release_signing*
+*.pem
+*.key
+*.sig
+*.log
