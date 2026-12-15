@@ -37,6 +37,13 @@ class Routing(unittest.TestCase):
         self.assertNotIn('sudo apt update', self.run_device('Ubuntu',255))
         self.assertFalse(any(e[0]=='sudo' for e in self.app.events.queue))
 
+    @unittest.skipUnless(interactive.os.name=='nt','Windows terminal')
+    def test_windows_arguments(self):
+        args=['ssh','-tt','test@localhost','sudo apt update']
+        with patch('winpty.PtyProcess.spawn') as spawn, patch('interactive.threading.Thread'):
+            interactive.Session(args)
+            spawn.assert_called_once_with(args,dimensions=(24,80))
+
     def test_reload(self):
         console = interactive.Console(one_shot=True)
         self.addCleanup(console.close)

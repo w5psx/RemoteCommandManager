@@ -9,7 +9,7 @@ class Session:
   self.lock=threading.Lock(); self.buffer=bytearray(); self.closed=False; self.ended=False
   if os.name=='nt':
    from winpty import PtyProcess
-   self.p=PtyProcess.spawn(subprocess.list2cmdline(args),dimensions=(24,80))
+   self.p=PtyProcess.spawn(args,dimensions=(24,80))
   else:
    import pty, fcntl, termios, struct
    self.fd,slave=pty.openpty(); fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack('HHHH',24,80,0,0))
