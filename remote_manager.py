@@ -18,6 +18,10 @@ class App:
   try:
    if CONFIG.exists(): self.data.update(json.loads(CONFIG.read_text()))
   except Exception as e: messagebox.showerror('Configuration',str(e))
+  self.sudo_consoles=[]
+  self.pending_sudo={}
+  self.update_checked=False
+  if os.environ.get('RCM_SMOKE_TEST')!='1':r.after(750,lambda:updater.startup(self))
   self.console=None; self.mode=tk.StringVar(value='Automatic'); self.theme=tk.StringVar(value='Light'); self.group=tk.StringVar(value='All devices'); self.summary=tk.StringVar(value='Ready'); self.build(); self.refresh(); r.after(80,self.poll); r.protocol('WM_DELETE_WINDOW',self.close)
  def save(self):
   try:
@@ -143,7 +147,18 @@ class App:
     if rc==0:host=h;break
    if self.stop.is_set():result='Stopped'
    elif host:
-    self.events.put(('status',n,'Online')); rc=self.execute(n,self.args(d,host)+[command]); result='Stopped' if self.stop.is_set() else 'Success' if rc==0 else f'Exit {rc}'
+    self.events.put(('status',n,'Online'))
+    args=self.args(d,host)
+    if re.match(r'^sudo\s+',command) and not re.match(r'^sudo\s+(?:-n|--non-interactive)(?:\s|$)',command):
+     probe=self.execute(n,args+['sudo -n true >/dev/null 2>&1'])
+     if self.stop.is_set():result='Stopped';return
+     if probe==255:result='SSH connection failed';return
+     if probe:
+      self.events.put(('sudo',n,args[:-1]+['-tt',args[-1],command]))
+      result='Interactive'
+      return
+    rc=self.execute(n,args+[command])
+    result='Stopped' if self.stop.is_set() else 'Success' if rc==0 else f'Exit {rc}'
    else:self.events.put(('status',n,'Failed'))
   except Exception as e:self.events.put(('out',n,str(e)+'\n'))
   finally:self.events.put(('out',n,f'[{result}]\n')); self.events.put(('done',n,result))
@@ -173,6 +188,8 @@ class App:
     for tab,txt in [(n,line),('All devices',f'[{n}] {line}')]:
      t=self.outputs.get(tab)
      if t:t.configure(state='normal'); t.insert('end',txt); t.see('end'); t.configure(state='disabled')
+   elif kind=='update':updater.offer(self,e[1])
+   elif kind=='sudo':self.pending_sudo[e[1]]=e[2]
    elif kind=='console':
     _,profiles,failures=e
     try:
@@ -185,7 +202,26 @@ class App:
    elif kind=='discovery':self.summary.set(f'Discovered {len(e[1])} addresses'); self.show_discovery(e[1])
    elif kind=='status':self.status[e[1]]=e[2]; self.refresh()
    elif kind=='done':self.results[e[1]]=e[2]; self.progress['value']=len(self.results); self.summary.set(f'Completed {len(self.results)} / {int(self.progress["maximum"])}')
-   elif kind=='finish':self.busy=False; self.runbtn.configure(state='normal'); self.stopbtn.configure(state='disabled'); ok=sum(v=='Success' for v in self.results.values()); self.summary.set(f'Finished: {ok} successful, {len(self.results)-ok} failed/stopped')
+   elif kind=='finish':
+    self.busy=False
+    self.runbtn.configure(state='normal')
+    self.stopbtn.configure(state='disabled')
+    profiles,self.pending_sudo=self.pending_sudo,{}
+    opened=0
+    if profiles and not self.stop.is_set():
+     try:
+      for old in self.sudo_consoles[:]:
+       if old.finished():
+        self.sudo_consoles.remove(old)
+        threading.Thread(target=old.close,daemon=True).start()
+      console=Console(one_shot=True)
+      self.sudo_consoles.append(console)
+      console.open(profiles)
+      opened=len(profiles)
+      for name in profiles:self.events.put(('out',name,'Use the browser terminal for this command. Type passwords only at the sudo prompt.\n'))
+     except Exception as exc:messagebox.showerror('Sudo terminal',str(exc))
+    ok=sum(v=='Success' for v in self.results.values())
+    self.summary.set(f'{ok} successful, {opened} in terminal, {len(self.results)-ok-opened} failed/stopped')
   self.r.after(80,self.poll)
  def clear(self):
   for t in self.outputs.values():t.configure(state='normal'); t.delete('1.0','end'); t.configure(state='disabled')
@@ -338,10 +374,13 @@ class App:
   if os.name=='nt':requirements_gui.install(self.r)
   elif shutil.which('apt') and messagebox.askyesno('Install','Open a terminal to install OpenSSH and signature verification requirements using sudo apt?'):self.launch(['sudo','apt','install','openssh-client','python3-cryptography'])
   else:messagebox.showinfo('Install','Install OpenSSH client using your distribution package manager.')
+ def close_consoles(self):
+  if self.console:self.console.close()
+  for console in self.sudo_consoles:console.close()
  def close(self):
   if self.busy and not messagebox.askyesno('Exit','Stop local SSH sessions and exit? Remote commands may continue.'):return
   self.cancel();
-  if self.console:self.console.close()
+  self.close_consoles()
   self.r.destroy()
 def validate(d):
  if not isinstance(d,dict) or not all(isinstance(d.get(k,''),str) for k in ['name','local','tail','user','port','key','group']):raise ValueError('Invalid device fields')

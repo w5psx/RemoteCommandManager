@@ -1,0 +1,76 @@
+import unittest
+from unittest.mock import Mock, patch
+import queue
+import threading
+import json
+import urllib.request
+import interactive
+import remote_manager as manager
+import updater
+
+
+class Routing(unittest.TestCase):
+    def setUp(self):
+        self.app = manager.App.__new__(manager.App)
+        self.app.events = queue.Queue()
+        self.app.stop = threading.Event()
+
+    def run_device(self, name, probe, command='sudo apt update'):
+        app = self.app
+        app.execute = Mock(side_effect=[0, probe, 0])
+        app.worker(dict(name=name, local='localhost', user='test'), 'Automatic', command, False)
+        return [call.args[1][-1] for call in app.execute.call_args_list]
+
+    def test_mixed_selection(self):
+        self.assertEqual(self.run_device('Pi', 0).count('sudo apt update'), 1)
+        self.assertNotIn('sudo apt update',self.run_device('Ubuntu', 1))
+        events = [e for e in self.app.events.queue if e[0]=='sudo']
+        self.assertEqual(len(events),1)
+        _,name,args = events[0]
+        self.assertEqual(name,'Ubuntu')
+        self.assertEqual(args[-3:],['-tt','test@localhost','sudo apt update'])
+        self.assertIn('StrictHostKeyChecking=yes',args)
+
+    def test_batch(self):
+        for command in ('hostname','sudo -n true'):
+            self.assertEqual(self.run_device('Pi',0,command),['true',command])
+        self.assertNotIn('sudo apt update', self.run_device('Ubuntu',255))
+        self.assertFalse(any(e[0]=='sudo' for e in self.app.events.queue))
+
+    def test_reload(self):
+        console = interactive.Console(one_shot=True)
+        self.addCleanup(console.close)
+        console.profiles['Ubuntu'] = ['test']
+        origin = f'http://127.0.0.1:{console.server.server_port}'
+        def send(action):
+            body = json.dumps(dict(action=action,name='Ubuntu',page='a'*24)).encode()
+            req = urllib.request.Request(origin+'/'+console.token+'/',body,
+                {'Origin':origin,'Content-Type':'application/json'})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return json.load(r)
+        with patch.object(interactive,'Session') as session:
+            send('claim')
+            self.assertTrue(send('list')['once'])
+            send('connect')
+            session.return_value.ended = True
+            send('claim')
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                send('connect')
+            error.exception.close()
+            session.assert_called_once()
+
+    def test_startup(self):
+        app = self.app
+        app.update_checked = False
+        release = ('v9.0.0',{}, {})
+        for response in (OSError('offline'),None,release):
+            with patch.object(updater,'latest',side_effect=[response]), patch.object(
+                    updater.threading,'Thread',side_effect=lambda target,daemon:Mock(start=target)):
+                updater.startup(app)
+            if response==release:
+                self.assertEqual(app.events.get_nowait(),('update',release))
+            self.assertTrue(app.events.empty())
+        app.update_checked = True
+        with patch.object(updater,'check') as check:
+            updater.offer(app,release)
+            check.assert_not_called()

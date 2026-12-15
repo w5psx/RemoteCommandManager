@@ -2,7 +2,7 @@
 import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request, zipfile
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
-VERSION = '1.2.5'
+VERSION = '1.2.6'
 REPOSITORY = 'w5psx/RemoteCommandManager'
 NAMESPACE = 'remote-command-manager-release-v1'
 TRUST_FILE = 'publisher.pub'
@@ -301,7 +301,29 @@ def prepare(tag,asset,sig,progress=lambda n,t:None):
         if temp: shutil.rmtree(temp,ignore_errors=True)
         raise
 
-def check(app):
+def startup(app):
+    if app.update_checked:return
+    def work():
+        try:
+            release=latest(repository())
+        except Exception:
+            return
+        if release:app.events.put(('update',release))
+    threading.Thread(target=work,daemon=True).start()
+
+def offer(app,release):
+    if app.update_checked:return
+    if app.busy or app.r.grab_current():
+        app.r.after(1500,lambda:offer(app,release))
+        return
+    if not (ROOT/TRUST_FILE).exists():
+        app.update_checked=True
+        messagebox.showinfo('Update available',release[0]+' is available. Import your verified publisher public key under Tools > Trusted publisher before updating.',parent=app.r)
+        return
+    check(app,release)
+
+def check(app,release=None):
+    app.update_checked=True
     parent=app.r
     try: repo=repository()
     except Exception as e: return messagebox.showerror('Updates',str(e),parent=parent)
@@ -347,10 +369,12 @@ def check(app):
                         env=os.environ.copy(); env['PYINSTALLER_RESET_ENVIRONMENT']='1'; subprocess.Popen(cmd,cwd=temp,env=env)
                     except Exception as e: w.destroy(); messagebox.showerror('Updates',str(e),parent=parent); return
                     app.cancel()
-                    if app.console: app.console.close()
+                    app.close_consoles()
                     w.destroy(); parent.destroy(); return
         except queue.Empty: pass
         w.after(100,poll)
-    threading.Thread(target=work,daemon=True).start(); poll()
+    if release is None:threading.Thread(target=work,daemon=True).start()
+    else:events.put(('latest',release))
+    poll()
 
 if __name__=='__main__' and len(sys.argv)==6 and sys.argv[1]=='--apply-update': helper(sys.argv[2:])

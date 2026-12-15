@@ -1,4 +1,4 @@
-REMOTE COMMAND MANAGER v1.2.5 — Windows / Linux
+REMOTE COMMAND MANAGER v1.2.6 — Windows / Linux
 Portable local SSH management; no cloud account.
 
 UPGRADE: Exit v1.0.0. Extract to a new writable folder. Copy devices.json
@@ -83,7 +83,7 @@ Each release must include the package and a matching .sig file. The updater
 verifies the signature twice, including in the installer. GitHub digests are
 also checked; no unsigned or same/older version is accepted.
 Tools > Security status displays the signing key fingerprint and SSH policy.
-No background checks; installation requires approval. Close other app instances.
+Startup checks GitHub for a newer stable release in the background; installation requires approval. Close other app instances.
 Backups are retained in .rcm-backup-* and update-result.txt reports the result.
 File replacement failures attempt rollback. If a new build fails to start,
 close the app and manually restore backed-up files to the application folder.
@@ -110,3 +110,10 @@ Clients require an independently verified publisher.pub beside the program.
 Use Tools > Trusted publisher to import it once. Check for updates asks
 before downloading and again before closing sessions and restarting.
 Keep your signing key backed up securely outside the project.
+
+Run once checks each leading sudo command with sudo -n true first.
+Devices that cannot run that probe open a separate browser terminal for
+the requested command. Choose each device tab and type at its sudo prompt.
+Never put a password in the command box or history. Explicit sudo -n and
+ordinary commands stay in batch. Compound commands starting with another
+program may need Interactive terminals. Close terminals before updating.

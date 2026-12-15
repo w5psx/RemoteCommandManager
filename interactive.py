@@ -57,7 +57,8 @@ class Session:
   except Exception:pass
 
 class Console:
- def __init__(self):
+ def __init__(self,one_shot=False):
+  self.one_shot=one_shot
   self.token=secrets.token_urlsafe(32); self.sessions={}; self.profiles={}; self.page=None; self.lock=threading.RLock(); owner=self
   class Handler(BaseHTTPRequestHandler):
    def log_message(self,*a):pass
@@ -82,12 +83,14 @@ class Console:
        if not isinstance(a.get('page'),str) or not 16<=len(a['page'])<=128:raise ValueError('Invalid terminal page token')
        owner.page=a['page']
       elif owner.page is None or a.get('page')!=owner.page:raise ValueError('Another terminal window is active. Reload this page to take over.')
-      elif action=='list':result={'names':list(owner.profiles)}
+      elif action=='list':result={'names':list(owner.profiles),'once':owner.one_shot}
       elif action=='poll':result={k:s.drain() for k,s in owner.sessions.items()}
       elif action=='connect':
        if n not in owner.profiles:raise ValueError('Unknown device')
        old=owner.sessions.get(n)
-       if not old or old.ended or old.closed:
+       if owner.one_shot and old:
+        if old.ended or old.closed:raise ValueError('Command finished. Run it again from Remote Command Manager.')
+       elif not old or old.ended or old.closed:
         if old:old.close()
         owner.sessions[n]=Session(owner.profiles[n])
       elif action=='disconnect':owner.sessions[n].close()
@@ -100,7 +103,12 @@ class Console:
   threading.Thread(target=self.server.serve_forever,daemon=True).start()
  def open(self,profiles):
   with self.lock:self.profiles.update(profiles)
-  webbrowser.open(f'http://127.0.0.1:{self.server.server_port}/{self.token}/')
+  if not webbrowser.open(f'http://127.0.0.1:{self.server.server_port}/{self.token}/'):
+   raise RuntimeError('Could not open the browser terminal.')
+ def finished(self):
+  with self.lock:
+   return len(self.sessions)==len(self.profiles) and all(
+    (s.closed or s.ended) and not s.buffer for s in self.sessions.values())
  def close(self):
   with self.lock:
    for s in self.sessions.values():s.close()
