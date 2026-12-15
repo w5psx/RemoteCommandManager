@@ -44,6 +44,42 @@ class Routing(unittest.TestCase):
             interactive.Session(args)
             spawn.assert_called_once_with(args,dimensions=(24,80))
 
+    @patch.object(interactive.webbrowser,'open',return_value=True)
+    def test_new_selection(self,browser):
+        console = interactive.Console()
+        self.addCleanup(console.close)
+        origin = f'http://127.0.0.1:{console.server.server_port}'
+        def send(action,name='Pi',page='a'*24):
+            data=json.dumps(dict(action=action,name=name,page=page,data='test')).encode()
+            req=urllib.request.Request(origin+'/'+console.token+'/',data,
+                {'Origin':origin,'Content-Type':'application/json'})
+            with urllib.request.urlopen(req,timeout=5) as response:
+                return json.load(response)
+        console.open({'Pi':['pi'],'Ubuntu':['ubuntu']})
+        send('claim')
+        self.assertEqual(send('list')['names'],['Pi','Ubuntu'])
+        pi=Mock()
+        pi.drain.return_value={'data':'','ended':False}
+        console.sessions['Pi']=pi
+        console.open({'Ubuntu':['ubuntu']})
+        with self.assertRaises(urllib.error.HTTPError) as stale:
+            send('poll')
+        stale.exception.close()
+        send('claim')
+        self.assertEqual(send('list')['names'],['Ubuntu'])
+        self.assertEqual(send('poll'),{})
+        for action in ('input','resize','disconnect','connect'):
+            with self.assertRaises(urllib.error.HTTPError) as denied:
+                send(action)
+            denied.exception.close()
+        pi.drain.assert_not_called()
+        pi.send.assert_not_called()
+        pi.close.assert_not_called()
+        console.open({'Pi':['pi']})
+        send('claim')
+        self.assertEqual(send('list')['names'],['Pi'])
+        self.assertEqual(list(send('poll')),['Pi'])
+
     def test_reload(self):
         console = interactive.Console(one_shot=True)
         self.addCleanup(console.close)

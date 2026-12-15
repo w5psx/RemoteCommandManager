@@ -84,9 +84,9 @@ class Console:
        owner.page=a['page']
       elif owner.page is None or a.get('page')!=owner.page:raise ValueError('Another terminal window is active. Reload this page to take over.')
       elif action=='list':result={'names':list(owner.profiles),'once':owner.one_shot}
-      elif action=='poll':result={k:s.drain() for k,s in owner.sessions.items()}
+      elif action=='poll':result={k:s.drain() for k,s in owner.sessions.items() if k in owner.profiles}
+      elif n not in owner.profiles:raise ValueError('Device is outside the current selection')
       elif action=='connect':
-       if n not in owner.profiles:raise ValueError('Unknown device')
        old=owner.sessions.get(n)
        if owner.one_shot and old:
         if old.ended or old.closed:raise ValueError('Command finished. Run it again from Remote Command Manager.')
@@ -102,7 +102,10 @@ class Console:
   self.server=ThreadingHTTPServer(('127.0.0.1',0),Handler); self.server.daemon_threads=True
   threading.Thread(target=self.server.serve_forever,daemon=True).start()
  def open(self,profiles):
-  with self.lock:self.profiles.update(profiles)
+  with self.lock:
+   # Keep SSH sessions alive, but scope the browser and its input to this selection.
+   self.page=None
+   self.profiles=dict(profiles)
   if not webbrowser.open(f'http://127.0.0.1:{self.server.server_port}/{self.token}/'):
    raise RuntimeError('Could not open the browser terminal.')
  def finished(self):

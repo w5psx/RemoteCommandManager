@@ -1,4 +1,4 @@
-REMOTE COMMAND MANAGER v1.2.7 — Windows / Linux
+REMOTE COMMAND MANAGER v1.2.8 — Windows / Linux
 Portable local SSH management; no cloud account.
 
 UPGRADE: Exit v1.0.0. Extract to a new writable folder. Copy devices.json
