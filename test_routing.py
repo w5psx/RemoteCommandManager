@@ -68,14 +68,15 @@ class Routing(unittest.TestCase):
 
     def test_startup(self):
         app = self.app
+        app.update_status = Mock()
         app.update_checked = False
         release = ('v9.0.0',{}, {})
         for response in (OSError('offline'),None,release):
             with patch.object(updater,'latest',side_effect=[response]), patch.object(
                     updater.threading,'Thread',side_effect=lambda target,daemon:Mock(start=target)):
                 updater.startup(app)
-            if response==release:
-                self.assertEqual(app.events.get_nowait(),('update',release))
+            state = 'available' if response==release else 'current' if response is None else 'failed'
+            self.assertEqual(app.events.get_nowait(),('update',release if response==release else None,state))
             self.assertTrue(app.events.empty())
         app.update_checked = True
         with patch.object(updater,'check') as check:

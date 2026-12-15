@@ -39,7 +39,14 @@ class App:
   m('Tools',[('Check requirements',self.requirements),('Install requirements',self.install_requirements),('Save log',self.log),('Check for updates',lambda:updater.check(self)),('Trusted publisher',lambda:updater.publisher_menu(self.r)),('Security status',self.security_status)])
   m('Settings',[('Light theme',lambda:self.set_theme(False)),('Dark theme',lambda:self.set_theme(True))])
   m('Help',[('About',lambda:messagebox.showinfo('About','Remote Command Manager v'+updater.VERSION+'\nLocal SSH administration • no cloud account'))])
-  top=ttk.Frame(r,padding=12); top.pack(fill='x'); ttk.Label(top,text='Remote Command Manager',font=('TkDefaultFont',20,'bold')).pack(side='left'); ttk.Label(top,text='v'+updater.VERSION+'  |  Portable').pack(side='right')
+  top=ttk.Frame(r,padding=12); top.pack(fill='x'); ttk.Label(top,text='Remote Command Manager',font=('TkDefaultFont',20,'bold')).pack(side='left')
+  info=ttk.Frame(top); info.pack(side='right')
+  ttk.Label(info,text='v'+updater.VERSION+'  |  Portable').grid(row=0,column=0,sticky='e')
+  self.update_label=ttk.Label(info)
+  self.update_label.grid(row=1,column=0,sticky='e')
+  self.retry=ttk.Button(info,text='Retry',command=lambda:updater.startup(self,retry=True))
+  self.retry.grid(row=0,column=1,rowspan=2,padx=(8,0))
+  self.update_status('checking')
   bar=ttk.Frame(r,padding=(12,0,12,8)); bar.pack(fill='x'); ttk.Label(bar,text='Connection:').pack(side='left'); ttk.Combobox(bar,textvariable=self.mode,values=['Automatic','Local network','Tailscale'],state='readonly',width=15).pack(side='left',padx=6); ttk.Label(bar,text='Group:').pack(side='left',padx=(15,0)); self.groups=ttk.Combobox(bar,textvariable=self.group,state='readonly',width=20); self.groups.pack(side='left',padx=6); self.groups.bind('<<ComboboxSelected>>',lambda e:self.refresh())
   pane=ttk.Panedwindow(r,orient='vertical'); pane.pack(fill='both',expand=True,padx=12)
   upper=ttk.Frame(pane); pane.add(upper,weight=2)
@@ -53,8 +60,19 @@ class App:
   for label,fn in [('Saved commands',self.saved),('Clear output',self.clear),('Save log',self.log)]: ttk.Button(row,text=label,command=fn).pack(side='left',padx=3)
   self.tabs=ttk.Notebook(lower); self.tabs.pack(fill='both',expand=True,pady=6); self.add_tab('All devices')
   footer=ttk.Frame(r,padding=8); footer.pack(fill='x'); ttk.Label(footer,textvariable=self.summary).pack(side='left'); self.progress=ttk.Progressbar(footer,length=230); self.progress.pack(side='right'); self.set_theme(False)
+ def update_status(self,state,tag=''):
+  words={'checking':'Checking for updates\u2026','current':'Up to date',
+         'available':'Update available '+tag,'failed':'Update check failed',
+         'blocked':'Update failed'}
+  self.update_label.configure(text='\u25cf  '+words[state],style=state+'.TLabel')
+  if state in ('failed','blocked'):self.retry.grid()
+  else:self.retry.grid_remove()
  def set_theme(self,dark):
   self.theme.set('Dark' if dark else 'Light'); s=ttk.Style(); s.theme_use('clam'); bg='#222b36' if dark else '#f1f4f8'; fg='#f1f5f9' if dark else '#182536'; field='#16202a' if dark else '#ffffff'; s.configure('.',background=bg,foreground=fg,font=('TkDefaultFont',10)); s.configure('TButton',padding=6,background='#42546a' if dark else '#dce6f2',foreground=fg); s.map('TButton',foreground=[('disabled','#8a94a2'),('active',fg)],background=[('active','#506780' if dark else '#c2d6ed')]); s.configure('Treeview',background=field,fieldbackground=field,foreground=fg,rowheight=26); s.configure('Treeview.Heading',font=('TkDefaultFont',10,'bold')); s.map('Treeview',background=[('selected','#305a85')],foreground=[('selected','white')]); s.configure('TCombobox',fieldbackground=field,foreground=fg); s.map('TCombobox',fieldbackground=[('readonly',field)],foreground=[('readonly',fg)]); self.r.configure(bg=bg); self.colors=(field,fg)
+  for state,light,night in [('checking','#145da0','#93c5fd'),('current','#166534','#86efac'),
+                            ('available','#92400e','#fdba74'),('failed','#ae2020','#fca5a5'),
+                            ('blocked','#ae2020','#fca5a5')]:
+   s.configure(state+'.TLabel',foreground=night if dark else light)
   s.configure('TEntry',fieldbackground=field,foreground=fg,insertcolor=fg,
               selectbackground='#305a85',selectforeground='#ffffff')
   s.map('TEntry',fieldbackground=[('!disabled',field)],foreground=[('!disabled',fg)],
@@ -188,7 +206,9 @@ class App:
     for tab,txt in [(n,line),('All devices',f'[{n}] {line}')]:
      t=self.outputs.get(tab)
      if t:t.configure(state='normal'); t.insert('end',txt); t.see('end'); t.configure(state='disabled')
-   elif kind=='update':updater.offer(self,e[1])
+   elif kind=='update' and not self.update_checked:
+    if e[1]:updater.offer(self,e[1])
+    else:self.update_status(e[2])
    elif kind=='sudo':self.pending_sudo[e[1]]=e[2]
    elif kind=='console':
     _,profiles,failures=e

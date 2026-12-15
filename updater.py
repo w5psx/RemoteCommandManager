@@ -2,7 +2,7 @@
 import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request, zipfile
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
-VERSION = '1.2.6'
+VERSION = '1.2.7'
 REPOSITORY = 'w5psx/RemoteCommandManager'
 NAMESPACE = 'remote-command-manager-release-v1'
 TRUST_FILE = 'publisher.pub'
@@ -301,18 +301,22 @@ def prepare(tag,asset,sig,progress=lambda n,t:None):
         if temp: shutil.rmtree(temp,ignore_errors=True)
         raise
 
-def startup(app):
-    if app.update_checked:return
+def startup(app,retry=False):
+    if app.update_checked and not retry:return
+    app.update_checked=False
+    app.update_status('checking')
     def work():
         try:
             release=latest(repository())
         except Exception:
+            app.events.put(('update',None,'failed'))
             return
-        if release:app.events.put(('update',release))
+        app.events.put(('update',release,'available' if release else 'current'))
     threading.Thread(target=work,daemon=True).start()
 
 def offer(app,release):
     if app.update_checked:return
+    app.update_status('available',release[0])
     if app.busy or app.r.grab_current():
         app.r.after(1500,lambda:offer(app,release))
         return
@@ -323,7 +327,6 @@ def offer(app,release):
     check(app,release)
 
 def check(app,release=None):
-    app.update_checked=True
     parent=app.r
     try: repo=repository()
     except Exception as e: return messagebox.showerror('Updates',str(e),parent=parent)
@@ -332,6 +335,8 @@ def check(app,release=None):
     if not repo:
         messagebox.showinfo('Updates','No GitHub release repository has been configured. A public release publisher must exist before automatic updates can work. Use Tools > GitHub update source when a trusted repository is available.',parent=parent); return
     if not repo_valid(repo): return messagebox.showerror('Updates','Invalid repository.',parent=parent)
+    app.update_checked=True
+    if release is None:app.update_status('checking')
     w=tk.Toplevel(parent); w.title('Remote Command Manager updates'); w.transient(parent); w.geometry('500x190'); w.grab_set(); w.protocol('WM_DELETE_WINDOW',lambda:None)
     status=tk.StringVar(value='Checking '+repo+'…'); ttk.Label(w,textvariable=status,wraplength=460).pack(padx=16,pady=18); bar=ttk.Progressbar(w,maximum=100); bar.pack(fill='x',padx=16,pady=8)
     import queue
@@ -346,13 +351,16 @@ def check(app,release=None):
             events.put(('ready',(temp,bundle,tag)))
         except Exception as e:
             if temp: shutil.rmtree(temp,ignore_errors=True)
-            events.put(('error',str(e)))
+            events.put(('blocked',str(e)))
     def poll():
         try:
             while True:
                 action,value=events.get_nowait()
-                if action=='error': w.destroy(); messagebox.showerror('Updates',value,parent=parent); return
+                if action in ('error','blocked'):
+                    app.update_status('blocked' if action=='blocked' else 'failed')
+                    w.destroy(); messagebox.showerror('Updates',value,parent=parent); return
                 if action=='latest':
+                    app.update_status('available',value[0]) if value else app.update_status('current')
                     if value is None: w.destroy(); messagebox.showinfo('Updates','You have the latest stable version ('+VERSION+').',parent=parent); return
                     tag,asset,sig=value
                     if not messagebox.askyesno('Update available',f'{tag} is available from {repo}.\nDownload and install this release?\nOnly continue if you trust this publisher.',parent=w): w.destroy(); return
