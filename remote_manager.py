@@ -50,11 +50,16 @@ class App:
   bar=ttk.Frame(r,padding=(12,0,12,8)); bar.pack(fill='x'); ttk.Label(bar,text='Connection:').pack(side='left'); ttk.Combobox(bar,textvariable=self.mode,values=['Automatic','Local network','Tailscale'],state='readonly',width=15).pack(side='left',padx=6); ttk.Label(bar,text='Group:').pack(side='left',padx=(15,0)); self.groups=ttk.Combobox(bar,textvariable=self.group,state='readonly',width=20); self.groups.pack(side='left',padx=6); self.groups.bind('<<ComboboxSelected>>',lambda e:self.refresh())
   pane=ttk.Panedwindow(r,orient='vertical'); pane.pack(fill='both',expand=True,padx=12)
   upper=ttk.Frame(pane); pane.add(upper,weight=2)
+  controls=ttk.Frame(upper,padding=(0,3,0,5)); controls.pack(fill='x')
+  ttk.Label(controls,text='Devices',font=('TkDefaultFont',11,'bold')).pack(side='left',padx=(0,10))
+  self.device_count=tk.StringVar()
+  self.selection_buttons(controls,self.select)
+  ttk.Label(controls,textvariable=self.device_count).pack(side='left',padx=10)
   cols=('check','name','local','tail','user','group','status'); self.tree=ttk.Treeview(upper,columns=cols,show='headings',height=7,selectmode='browse'); self.tree.pack(fill='both',expand=True)
-  for c,t,w in zip(cols,['Run','Device','LAN address','Tailscale address','User','Group','SSH status'],[55,150,150,150,90,120,120]): self.tree.heading(c,text=t); self.tree.column(c,width=w,minwidth=40,anchor='w')
-  self.tree.bind('<Button-1>',self.toggle); self.tree.bind('<space>',self.toggle_space); self.tree.bind('<Double-1>',lambda e:self.edit(True) if self.tree.identify_column(e.x)!='#1' else None)
+  for c,t,w in zip(cols,['Run','Device','LAN address','Tailscale address','User','Group','SSH status'],[82,150,150,150,90,120,120]): self.tree.heading(c,text=t); self.tree.column(c,width=w,minwidth=40,anchor='w')
+  self.tree.bind('<Button-1>',self.toggle); self.tree.bind('<space>',self.toggle_space); self.tree.bind('<Double-1>',lambda e:self.toggle(e) if self.tree.identify_region(e.x,e.y)=='heading' else self.edit(True) if self.tree.identify_column(e.x)!='#1' else None)
   buttons=ttk.Frame(upper); buttons.pack(fill='x',pady=6)
-  for label,fn in [('Check All',lambda:self.select(True)),('Uncheck All',lambda:self.select(False)),('Add device',lambda:self.edit()),('Edit',lambda:self.edit(True)),('Remove',self.remove),('Test SSH',lambda:self.run(True)),('Interactive terminals',self.open_console),('Discover',self.discover)]: ttk.Button(buttons,text=label,command=fn).pack(side='left',padx=2)
+  for label,fn in [('Add device',lambda:self.edit()),('Edit',lambda:self.edit(True)),('Remove',self.remove),('Test SSH',lambda:self.run(True)),('Interactive terminals',self.open_console),('Discover',self.discover)]: ttk.Button(buttons,text=label,command=fn).pack(side='left',padx=2)
   lower=ttk.Frame(pane); pane.add(lower,weight=3); ttk.Label(lower,text='Command or Bash script',font=('TkDefaultFont',11,'bold')).pack(anchor='w'); self.cmd=tk.Text(lower,height=3,wrap='word',font=('TkFixedFont',11)); self.cmd.pack(fill='x',pady=4)
   row=ttk.Frame(lower); row.pack(fill='x'); ttk.Button(row,text='Connect interactive shells',command=self.open_console).pack(side='left',padx=2); self.runbtn=ttk.Button(row,text='Run once (batch)',command=self.run); self.runbtn.pack(side='left'); self.stopbtn=ttk.Button(row,text='Stop local SSH',command=self.cancel,state='disabled'); self.stopbtn.pack(side='left',padx=4)
   for label,fn in [('Saved commands',self.saved),('Clear output',self.clear),('Save log',self.log)]: ttk.Button(row,text=label,command=fn).pack(side='left',padx=3)
@@ -92,7 +97,18 @@ class App:
    self.tree.insert('', 'end', iid=n,values=('☑' if n in self.checked else '☐',n,d.get('local',''),d.get('tail',''),d['user'],d.get('group',''),self.status.get(n,'Not tested')))
   self.tree.tag_configure('ok',foreground='#16803a'); self.tree.tag_configure('bad',foreground='#d04444')
   for n in self.tree.get_children():self.tree.item(n,tags=('ok' if self.status.get(n)=='Online' else 'bad' if self.status.get(n)=='Failed' else '',))
+  shown=self.tree.get_children()
+  count=sum(n in self.checked for n in shown)
+  self.device_count.set(f'{count} of {len(shown)} checked')
+  mark='\u2611' if count and count==len(shown) else '\u25a3' if count else '\u2610'
+  self.tree.heading('check',text=mark+' Run')
+ def selection_buttons(self,parent,select):
+  for label,on in [('Check All',True),('Uncheck All',False)]:
+   ttk.Button(parent,text=label,command=lambda on=on:select(on)).pack(side='left',padx=2)
  def toggle(self,e):
+  if self.tree.identify_region(e.x,e.y)=='heading' and self.tree.identify_column(e.x)=='#1':
+   self.select(not all(n in self.checked for n in self.tree.get_children()))
+   return 'break'
   if self.tree.identify_column(e.x)=='#1':self.flip(self.tree.identify_row(e.y)); return 'break'
  def toggle_space(self,e):
   if self.tree.selection():self.flip(self.tree.selection()[0]); return 'break'
@@ -347,7 +363,10 @@ class App:
    self.events.put(('discovery',found))
   threading.Thread(target=work,daemon=True).start()
  def show_discovery(self,found):
-  w=tk.Toplevel(self.r); w.title('Discovered devices'); box=tk.Listbox(w,selectmode='extended',width=65,height=15); box.pack(fill='both',expand=True,padx=10,pady=10)
+  w=tk.Toplevel(self.r); w.title('Discovered devices')
+  actions=ttk.Frame(w); actions.pack(fill='x',padx=8,pady=(8,0))
+  self.selection_buttons(actions,lambda on:(box.selection_set if on else box.selection_clear)(0,'end'))
+  box=tk.Listbox(w,selectmode='extended',exportselection=False,width=65,height=15); box.pack(fill='both',expand=True,padx=10,pady=10)
   existing={d.get(k) for d in self.data['devices'] for k in ('local','tail')}; found=[x for x in found if x[0] not in existing]
   for h,kind in found:box.insert('end',h+'  '+kind)
   user=tk.StringVar(value=''); ttk.Label(w,text='SSH username for selected profiles (edit individually later)').pack(); ttk.Entry(w,textvariable=user).pack()
