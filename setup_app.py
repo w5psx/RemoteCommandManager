@@ -133,7 +133,7 @@ def test():
         links = Path(tmp)/'Test links'
         config = dest/'devices.json'
         config.write_text('{}')
-        exe = install(dest,links,lambda s:None,True)
+        exe = main((dest,links))
         assert exe.exists() and config.read_text()=='{}'
         assert updater.public_key(dest/updater.TRUST_FILE)[0]==PUBLIC
         assert any(links.iterdir())
@@ -141,14 +141,15 @@ def test():
         except RuntimeError as e:assert 'Already installed' in str(e)
         else:raise AssertionError('Reinstall must not overwrite the existing app')
 
-def main():
+def main(test_paths=None):
+    outcome = []
     root = tk.Tk()
     root.title(TITLE+' Setup')
     root.resizable(False,False)
     panel = ttk.Frame(root,padding=24)
     panel.pack()
     ttk.Label(panel,text=TITLE,font=('TkDefaultFont',16,'bold')).pack(anchor='w')
-    ttk.Label(panel,text='Install the latest signed release for your account.\n'+str(DEST),
+    ttk.Label(panel,text='Installing the latest signed release for your account.\n'+str(DEST),
               wraplength=470,justify='left').pack(anchor='w',pady=12)
     status = tk.StringVar(value='Requires internet. You may be asked to approve missing system packages such as OpenSSH. A fresh installation trusts the w5psx release publisher.')
     ttk.Label(panel,textvariable=status,wraplength=460,justify='left').pack(anchor='w')
@@ -157,6 +158,9 @@ def main():
     events = queue.Queue()
     def work():
         try:
+            if test_paths:
+                events.put(install(*test_paths,events.put,testing=True))
+                return
             if not WINDOWS and os.geteuid()==0:raise RuntimeError('Run setup as your normal desktop user.')
             links = Path(os.environ['APPDATA'])/'Microsoft/Windows/Start Menu/Programs' if WINDOWS else HOME/'.local/share/applications'
             events.put(install(DEST,links,events.put))
@@ -168,6 +172,10 @@ def main():
                 status.set(value)
                 continue
             bar.stop()
+            if test_paths:
+                outcome.append(value)
+                root.destroy()
+                return
             root.protocol('WM_DELETE_WINDOW',root.destroy)
             if isinstance(value,Exception):
                 status.set('Setup stopped. '+str(value))
@@ -186,9 +194,14 @@ def main():
         bar.start()
         threading.Thread(target=work,daemon=True).start()
         poll()
-    button=ttk.Button(panel,text='Install',command=start)
+    button=ttk.Button(panel,text='Installing...',state='disabled')
     button.pack(anchor='e')
+    root.after_idle(start)
     root.mainloop()
+    if test_paths:
+        if not outcome:raise RuntimeError('Setup did not start')
+        if isinstance(outcome[0],Exception):raise outcome[0]
+        return outcome[0]
 
 if __name__=='__main__':
     requirements.load_runtime()

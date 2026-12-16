@@ -13,9 +13,9 @@ jobs:
       matrix:
         include:
           - os: windows-2022
-            name: RCM-Setup-Windows-x64
+            name: RCM-AutoSetup-Windows-x64
           - os: ubuntu-22.04
-            name: RCM-Setup-Linux-x64
+            name: RCM-AutoSetup-Linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -38,9 +38,10 @@ jobs:
                   args.extend(['--add-binary',str(Path(sys.base_prefix)/lib)+':.'])
           subprocess.run(args+['setup_app.py'],check=True)
           exe = Path('dist')/(name+('.exe' if os.name=='nt' else ''))
-          subprocess.run([str(exe.resolve()),'--test-install'],timeout=180,check=True)
+          prefix = [] if os.name=='nt' else ['xvfb-run','-a']
+          subprocess.run(prefix+[str(exe.resolve()),'--test-install'],timeout=180,check=True)
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: dist/RCM-Setup-*
+          path: dist/RCM-AutoSetup-*
           if-no-files-found: error
