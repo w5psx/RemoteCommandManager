@@ -1,0 +1,46 @@
+name: Build installers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [setup_app.py, .github/workflows/installers.yml]
+permissions:
+  contents: read
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            name: RCM-Setup-Windows-x64
+          - os: ubuntu-22.04
+            name: RCM-Setup-Linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.3'
+      - run: python -m pip install pyinstaller==6.22.3 cryptography==51.0.1
+      - name: Build and exercise installer in a temporary user directory
+        shell: python
+        run: |
+          import os,sys,subprocess
+          from pathlib import Path
+          name = '${{ matrix.name }}'
+          args = [sys.executable,'-m','PyInstaller','--onefile','--windowed','--noupx','--name',name,
+                  '--collect-all','cryptography','--hidden-import','cryptography.hazmat.bindings._rust']
+          if os.name=='nt':
+              for lib in ('python3.dll','vcruntime140.dll','vcruntime140_1.dll'):
+                  args.extend(['--add-binary',str(Path(sys.base_prefix)/lib)+':.'])
+          subprocess.run(args+['setup_app.py'],check=True)
+          exe = Path('dist')/(name+('.exe' if os.name=='nt' else ''))
+          subprocess.run([str(exe.resolve()),'--test-install'],timeout=180,check=True)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/RCM-Setup-*
+          if-no-files-found: error
