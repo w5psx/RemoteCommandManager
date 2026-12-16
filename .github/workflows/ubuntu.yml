@@ -1,0 +1,47 @@
+name: Ubuntu desktop package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [build_deb.py, .github/workflows/ubuntu.yml]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.3'
+      - run: python -m pip install cryptography==51.0.1
+      - run: python build_deb.py
+      - name: Install and launch under an isolated user profile
+        run: |
+          sudo apt-get install -y ./remote-command-manager_*_amd64.deb
+          dpkg -s remote-command-manager | grep 'Status: install ok installed'
+          export HOME="$(mktemp -d)"
+          export XDG_CONFIG_HOME="$HOME/.config"
+          app="$HOME/.local/opt/RemoteCommandManager"
+          timeout 90s xvfb-run -a env RCM_SMOKE_TEST=1 remote-command-manager
+          test "$(cat "$app/smoke-ready")" = "1.2.10"
+          cmp /usr/lib/remote-command-manager/publisher.pub "$app/publisher.pub"
+          echo '{}' > "$app/devices.json"
+          echo 'existing test key' > "$app/publisher.pub"
+          remote-command-manager --verify-crypto
+          grep -Fx 'existing test key' "$app/publisher.pub"
+          grep -Fx '{}' "$app/devices.json"
+          sudo dpkg --remove remote-command-manager
+          test -f "$app/devices.json"
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-22.04'
+        with:
+          name: ubuntu-package
+          path: remote-command-manager_*_amd64.deb
+          if-no-files-found: error
