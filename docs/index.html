@@ -13,16 +13,18 @@
 <section class="box"><h2 id="heading">Choose your desktop installer</h2>
 <p id="notice" role="status">Open the download to begin installation.</p><div class="actions">
 <a id="win" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-AutoSetup-Windows-x64.exe">Download for Windows x64</a>
-<a id="linux" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-AutoSetup-Linux-x64">Download for Linux x64</a>
+<a id="linux" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/remote-command-manager_1.2.10-1_amd64.deb">Download for Ubuntu x64 (.deb)</a>
 </div>
 <div class="steps"><p id="winHelp"><strong>Windows 10 or 11</strong> · Open the downloaded EXE. Installation starts automatically. Find the app in your Start menu.</p>
-<p id="linuxHelp"><strong>Linux desktop</strong> · For Ubuntu 22.04 or newer and compatible x64 desktops. In Files, open the download’s Properties → Permissions, allow execution, then open it. Installation starts automatically. Open the app from Applications.</p>
-<p><small>Internet required. Setup verifies the latest signed release and may request permission to install missing system packages. No GitHub account needed. ARM devices are not supported.</small></p></div></section>
+<p id="linuxHelp"><strong>Ubuntu Desktop 22.04 or newer</strong> · Open the downloaded .deb with App Center or Software Install, select Install and confirm when prompted. Launch Remote Command Manager from Applications.</p>
+<p><small>Other Linux x64 desktop? <a href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-AutoSetup-Linux-x64">Download the standalone installer</a> and allow execution in file permissions.</small></p>
+<p><small>Setup may require internet and permission to install missing packages. The Ubuntu package includes a signed app that checks for updates when opened. No GitHub account needed. ARM devices are not supported.</small></p></div></section>
 <p>Already installed? Open <strong>Tools → Check for Updates</strong> in your existing app to keep using your profiles.</p>
 <details><summary>Verify the installer and publisher</summary>
 <p>Compare the SHA-256 of your download with the matching value below. The release also includes detached Ed25519 signatures. Windows may display an unknown publisher because these signatures are separate from Authenticode.</p>
 <p>Windows<br><code>70c263e4fc4dabe9ca21a9d291e6095dad6d0f11499f1508fb4479f619b6230c</code></p>
-<p>Linux<br><code>b2c85adaa5775a8d8d167b2deacdf2fa4cc5698010665ffe5ff2b7ccbe417af1</code></p>
+<p>Ubuntu .deb<br><code>58ff21cd803afd7cd41c64949b568970ddd26bd78fb9e1f95b929c0d85f11bbd</code></p>
+<p>Other Linux<br><code>b2c85adaa5775a8d8d167b2deacdf2fa4cc5698010665ffe5ff2b7ccbe417af1</code></p>
 <p>New installations trust the release key with fingerprint<br><code>SHA256:ZfeXj5RfX8w0CS+o1WzeQF1KNnlAJvqahcMSZ7ZTYgo</code></p></details>
 <footer><span>Remote Command Manager</span><a href="https://github.com/w5psx/RemoteCommandManager/releases/latest">Latest release ↗</a></footer>
 </main><script>
@@ -41,8 +43,8 @@ function choose(arch, bits){
  if(!(/x86_64|x64|amd64|win64|wow64/i.test(arch+' '+platformName+' '+ua)||(arch==='x86'&&bits==='64')))return;
  const link=document.getElementById(id);
  link.classList.add('primary');link.parentElement.prepend(link);
- const os=id==='win'?'Windows':'Linux';
- document.getElementById('heading').textContent='Installing on '+os+' x64';
+ const os=id==='win'?'Windows':'Ubuntu';
+ document.getElementById('heading').textContent='Download for '+os+' x64';
  const first=document.getElementById(id+'Help');first.parentElement.prepend(first);
  function download(){
   if(requested||document.visibilityState!=='visible')return;
