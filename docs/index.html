@@ -11,31 +11,49 @@
 <h1>Remote Command Manager</h1>
 <p>Manage SSH sessions and run commands across your devices from one desktop.</p>
 <section class="box"><h2 id="heading">Choose your desktop installer</h2>
-<div class="actions">
-<a id="win" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-Setup-Windows-x64.exe">Download for Windows x64</a>
-<a id="linux" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-Setup-Linux-x64">Download for Linux x64</a>
+<p id="notice" role="status">Open the download to begin installation.</p><div class="actions">
+<a id="win" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-AutoSetup-Windows-x64.exe">Download for Windows x64</a>
+<a id="linux" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-AutoSetup-Linux-x64">Download for Linux x64</a>
 </div>
-<div class="steps"><p id="winHelp"><strong>Windows 10 or 11</strong> · Open the downloaded EXE and select Install. Find the app in your Start menu.</p>
-<p id="linuxHelp"><strong>Linux desktop</strong> · For Ubuntu 22.04 or newer and compatible x64 desktops. In Files, open the download’s Properties → Permissions, allow execution, then run it and select Install. Open the app from Applications.</p>
+<div class="steps"><p id="winHelp"><strong>Windows 10 or 11</strong> · Open the downloaded EXE. Installation starts automatically. Find the app in your Start menu.</p>
+<p id="linuxHelp"><strong>Linux desktop</strong> · For Ubuntu 22.04 or newer and compatible x64 desktops. In Files, open the download’s Properties → Permissions, allow execution, then open it. Installation starts automatically. Open the app from Applications.</p>
 <p><small>Internet required. Setup verifies the latest signed release and may request permission to install missing system packages. No GitHub account needed. ARM devices are not supported.</small></p></div></section>
 <p>Already installed? Open <strong>Tools → Check for Updates</strong> in your existing app to keep using your profiles.</p>
 <details><summary>Verify the installer and publisher</summary>
 <p>Compare the SHA-256 of your download with the matching value below. The release also includes detached Ed25519 signatures. Windows may display an unknown publisher because these signatures are separate from Authenticode.</p>
-<p>Windows<br><code>ddf91a387d41cc1707f7adcd8f26c5a8c3b0fdc299f52631e2df9977b4ad28d8</code></p>
-<p>Linux<br><code>d1aac0a8764aa70239c8d818caef2cee0ef0f95c2bd15a2cdd6fad0e7f19427e</code></p>
+<p>Windows<br><code>70c263e4fc4dabe9ca21a9d291e6095dad6d0f11499f1508fb4479f619b6230c</code></p>
+<p>Linux<br><code>b2c85adaa5775a8d8d167b2deacdf2fa4cc5698010665ffe5ff2b7ccbe417af1</code></p>
 <p>New installations trust the release key with fingerprint<br><code>SHA256:ZfeXj5RfX8w0CS+o1WzeQF1KNnlAJvqahcMSZ7ZTYgo</code></p></details>
 <footer><span>Remote Command Manager</span><a href="https://github.com/w5psx/RemoteCommandManager/releases/latest">Latest release ↗</a></footer>
 </main><script>
 const ua=navigator.userAgent, hints=navigator.userAgentData;
 const platformName=hints?.platform||navigator.platform||'';
-function choose(arch){
- if(/android|iphone|ipad|cros/i.test(ua)||/arm|aarch|i[3-6]86/i.test(arch)) return;
+const notice=document.getElementById('notice');
+let requested=false;
+function choose(arch, bits){
+ if(/android|iphone|ipad|cros|mobile/i.test(ua))return;
  const id=/^Win/i.test(platformName)?'win':/^Linux/i.test(platformName)?'linux':null;
  if(!id)return;
+ if(/arm|aarch|i[3-6]86|riscv/i.test(arch+' '+platformName+' '+ua)||bits==='32'){
+  notice.textContent='This device appears to use an unsupported processor. These installers require an x64 desktop.';
+  return;
+ }
+ if(!(/x86_64|x64|amd64|win64|wow64/i.test(arch+' '+platformName+' '+ua)||(arch==='x86'&&bits==='64')))return;
  const link=document.getElementById(id);
  link.classList.add('primary');link.parentElement.prepend(link);
- document.getElementById('heading').textContent='Installer for '+(id==='win'?'Windows':'Linux')+' x64';
+ const os=id==='win'?'Windows':'Linux';
+ document.getElementById('heading').textContent='Installing on '+os+' x64';
  const first=document.getElementById(id+'Help');first.parentElement.prepend(first);
+ function download(){
+  if(requested||document.visibilityState!=='visible')return;
+  requested=true;
+  notice.textContent='Your download should start automatically. Open it to install. If nothing downloads, use the '+os+' button below.';
+  window.location.assign(link.href);
+ }
+ document.addEventListener('visibilitychange',download);
+ download();
 }
-if(hints?.getHighEntropyValues)hints.getHighEntropyValues(['architecture','bitness']).then(v=>choose(v.bitness==='32'?'i386':v.architecture||platformName)).catch(()=>choose(platformName));else choose(platformName);
+for(const link of document.querySelectorAll('.actions a'))link.addEventListener('click',()=>{requested=true});
+if(hints?.getHighEntropyValues)hints.getHighEntropyValues(['architecture','bitness']).then(v=>choose(v.architecture||'',v.bitness),()=>choose(''));
+else choose('');
 </script></body></html>
