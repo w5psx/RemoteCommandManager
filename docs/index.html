@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Install Remote Command Manager for Windows or Linux desktops.">
+<title>Install Remote Command Manager</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1723;color:#f4f8fc;font:17px/1.55 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:clamp(28px,7vw,76px) 24px}header,footer{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}header{font-size:14px;font-weight:600}b.logo{display:inline-block;font:700 20px monospace;background:#70e4c3;color:#08272b;border-radius:10px;padding:8px 10px;margin-right:10px}h1{font-size:clamp(36px,6.6vw,62px);line-height:1.06;letter-spacing:-.045em;margin:56px 0 18px}h2{font-size:19px;margin:0}p,li,footer{color:#c2d0df}a{color:#87e7cd;text-underline-offset:4px}a:focus-visible{outline:3px solid white;outline-offset:4px}.box{background:#142739;border:1px solid #30485c;padding:clamp(17px,4vw,30px);border-radius:18px;margin:35px 0 24px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.actions a{padding:12px 18px;border-radius:9px;border:1px solid #7490a5;font-weight:650;color:white;text-decoration:none}.actions .primary{background:#70e4c3;color:#08272b;border-color:#70e4c3}.actions a:hover{box-shadow:0 0 0 2px #b3fff1}.steps{padding:16px 0 0;border-top:1px solid #35495c}p{margin:8px 0}small,footer,details{font-size:14px}summary{cursor:pointer}code{overflow-wrap:anywhere;color:#e2eef7}footer{margin-top:40px;border-top:1px solid #30485c;padding-top:18px}[hidden]{display:none}
+</style></head>
+<body><main>
+<header><span><b class="logo">&gt;_</b> w5psx</span><a href="https://github.com/w5psx/RemoteCommandManager">View source on GitHub</a></header>
+<h1>Remote Command Manager</h1>
+<p>Manage SSH sessions and run commands across your devices from one desktop.</p>
+<section class="box"><h2 id="heading">Choose your desktop installer</h2>
+<div class="actions">
+<a id="win" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-Setup-Windows-x64.exe">Download for Windows x64</a>
+<a id="linux" href="https://github.com/w5psx/RemoteCommandManager/releases/download/v1.2.10/RCM-Setup-Linux-x64">Download for Linux x64</a>
+</div>
+<div class="steps"><p id="winHelp"><strong>Windows 10 or 11</strong> · Open the downloaded EXE and select Install. Find the app in your Start menu.</p>
+<p id="linuxHelp"><strong>Linux desktop</strong> · For Ubuntu 22.04 or newer and compatible x64 desktops. In Files, open the download’s Properties → Permissions, allow execution, then run it and select Install. Open the app from Applications.</p>
+<p><small>Internet required. Setup verifies the latest signed release and may request permission to install missing system packages. No GitHub account needed. ARM devices are not supported.</small></p></div></section>
+<p>Already installed? Open <strong>Tools → Check for Updates</strong> in your existing app to keep using your profiles.</p>
+<details><summary>Verify the installer and publisher</summary>
+<p>Compare the SHA-256 of your download with the matching value below. The release also includes detached Ed25519 signatures. Windows may display an unknown publisher because these signatures are separate from Authenticode.</p>
+<p>Windows<br><code>ddf91a387d41cc1707f7adcd8f26c5a8c3b0fdc299f52631e2df9977b4ad28d8</code></p>
+<p>Linux<br><code>d1aac0a8764aa70239c8d818caef2cee0ef0f95c2bd15a2cdd6fad0e7f19427e</code></p>
+<p>New installations trust the release key with fingerprint<br><code>SHA256:ZfeXj5RfX8w0CS+o1WzeQF1KNnlAJvqahcMSZ7ZTYgo</code></p></details>
+<footer><span>Remote Command Manager</span><a href="https://github.com/w5psx/RemoteCommandManager/releases/latest">Latest release ↗</a></footer>
+</main><script>
+const ua=navigator.userAgent, hints=navigator.userAgentData;
+const platformName=hints?.platform||navigator.platform||'';
+function choose(arch){
+ if(/android|iphone|ipad|cros/i.test(ua)||/arm|aarch|i[3-6]86/i.test(arch)) return;
+ const id=/^Win/i.test(platformName)?'win':/^Linux/i.test(platformName)?'linux':null;
+ if(!id)return;
+ const link=document.getElementById(id);
+ link.classList.add('primary');link.parentElement.prepend(link);
+ document.getElementById('heading').textContent='Installer for '+(id==='win'?'Windows':'Linux')+' x64';
+ const first=document.getElementById(id+'Help');first.parentElement.prepend(first);
+}
+if(hints?.getHighEntropyValues)hints.getHighEntropyValues(['architecture','bitness']).then(v=>choose(v.bitness==='32'?'i386':v.architecture||platformName)).catch(()=>choose(platformName));else choose(platformName);
+</script></body></html>
