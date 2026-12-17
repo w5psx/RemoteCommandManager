@@ -1,4 +1,4 @@
-REMOTE COMMAND MANAGER v1.2.11 — Windows / Linux
+REMOTE COMMAND MANAGER v1.2.12 — Windows / Linux
 Your theme choice is saved immediately in rcm-theme.txt beside the app.
 Portable local SSH management; no cloud account.
 

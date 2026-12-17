@@ -22,7 +22,7 @@ class App:
   self.pending_sudo={}
   self.update_checked=False
   if os.environ.get('RCM_SMOKE_TEST')!='1':r.after(750,lambda:updater.startup(self))
-  self.console=None; self.mode=tk.StringVar(value='Automatic'); self.theme=tk.StringVar(value='Light'); self.group=tk.StringVar(value='All devices'); self.summary=tk.StringVar(value='Ready'); self.build(); self.refresh(); r.after(80,self.poll); r.protocol('WM_DELETE_WINDOW',self.close)
+  self.console=None; self.mode=tk.StringVar(value='Automatic'); self.theme=tk.StringVar(value='Dark'); self.group=tk.StringVar(value='All devices'); self.summary=tk.StringVar(value='Ready'); self.build(); self.refresh(); r.after(80,self.poll); r.protocol('WM_DELETE_WINDOW',self.close)
  def save(self):
   try:
    tmp=CONFIG.with_suffix('.tmp'); tmp.write_text(json.dumps(self.data,indent=2)); tmp.replace(CONFIG)
@@ -65,8 +65,8 @@ class App:
   for label,fn in [('Saved commands',self.saved),('Clear output',self.clear),('Save log',self.log)]: ttk.Button(row,text=label,command=fn).pack(side='left',padx=3)
   self.tabs=ttk.Notebook(lower); self.tabs.pack(fill='both',expand=True,pady=6); self.add_tab('All devices')
   footer=ttk.Frame(r,padding=8); footer.pack(fill='x'); ttk.Label(footer,textvariable=self.summary).pack(side='left'); self.progress=ttk.Progressbar(footer,length=230); self.progress.pack(side='right')
-  try: dark=CONFIG.with_name('rcm-theme.txt').read_text(encoding='ascii').strip()=='Dark'
-  except (OSError,UnicodeError): dark=False
+  try: dark=CONFIG.with_name('rcm-theme.txt').read_text(encoding='ascii').strip()!='Light'
+  except (OSError,UnicodeError): dark=True
   self.set_theme(dark)
  def update_status(self,state,tag=''):
   words={'checking':'Checking for updates\u2026','current':'Up to date',

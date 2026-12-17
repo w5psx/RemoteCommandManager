@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
     import sys
     config = Path(tmp)/'profiles.json'
     config.write_text('{}')
-    for expected,choice in [('Light','Dark'),('Dark','Light'),('Light','Dark')]:
+    for expected,choice in [('Dark','Light'),('Light','Dark'),('Dark','Dark')]:
         subprocess.run([sys.executable,'-c','''
 import tkinter as tk, remote_manager as m, sys
 m.CONFIG = m.pathlib.Path(sys.argv[1])
