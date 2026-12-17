@@ -37,7 +37,7 @@ class App:
   m('Commands',[('Interactive terminals',self.open_console),('Run command',self.run),('Saved commands',self.saved),('History',self.history)])
   m('SSH Keys',[('Generate key',self.keygen),('Install public key',self.install_key),('Test authentication',lambda:self.run(True))])
   m('Tools',[('Check requirements',self.requirements),('Install requirements',self.install_requirements),('Save log',self.log),('Check for updates',lambda:updater.check(self)),('Trusted publisher',lambda:updater.publisher_menu(self.r)),('Security status',self.security_status)])
-  m('Settings',[('Light theme',lambda:self.set_theme(False)),('Dark theme',lambda:self.set_theme(True))])
+  m('Settings',[('Light theme',lambda:self.choose_theme(False)),('Dark theme',lambda:self.choose_theme(True))])
   m('Help',[('About',lambda:messagebox.showinfo('About','Remote Command Manager v'+updater.VERSION+'\nLocal SSH administration • no cloud account'))])
   top=ttk.Frame(r,padding=12); top.pack(fill='x'); ttk.Label(top,text='Remote Command Manager',font=('TkDefaultFont',20,'bold')).pack(side='left')
   info=ttk.Frame(top); info.pack(side='right')
@@ -64,7 +64,10 @@ class App:
   row=ttk.Frame(lower); row.pack(fill='x'); ttk.Button(row,text='Connect interactive shells',command=self.open_console).pack(side='left',padx=2); self.runbtn=ttk.Button(row,text='Run once (batch)',command=self.run); self.runbtn.pack(side='left'); self.stopbtn=ttk.Button(row,text='Stop local SSH',command=self.cancel,state='disabled'); self.stopbtn.pack(side='left',padx=4)
   for label,fn in [('Saved commands',self.saved),('Clear output',self.clear),('Save log',self.log)]: ttk.Button(row,text=label,command=fn).pack(side='left',padx=3)
   self.tabs=ttk.Notebook(lower); self.tabs.pack(fill='both',expand=True,pady=6); self.add_tab('All devices')
-  footer=ttk.Frame(r,padding=8); footer.pack(fill='x'); ttk.Label(footer,textvariable=self.summary).pack(side='left'); self.progress=ttk.Progressbar(footer,length=230); self.progress.pack(side='right'); self.set_theme(False)
+  footer=ttk.Frame(r,padding=8); footer.pack(fill='x'); ttk.Label(footer,textvariable=self.summary).pack(side='left'); self.progress=ttk.Progressbar(footer,length=230); self.progress.pack(side='right')
+  try: dark=CONFIG.with_name('rcm-theme.txt').read_text(encoding='ascii').strip()=='Dark'
+  except (OSError,UnicodeError): dark=False
+  self.set_theme(dark)
  def update_status(self,state,tag=''):
   words={'checking':'Checking for updates\u2026','current':'Up to date',
          'available':'Update available '+tag,'failed':'Update check failed',
@@ -72,6 +75,17 @@ class App:
   self.update_label.configure(text='\u25cf  '+words[state],style=state+'.TLabel')
   if state in ('failed','blocked'):self.retry.grid()
   else:self.retry.grid_remove()
+ def choose_theme(self,dark):
+  import tempfile
+  self.set_theme(dark)
+  path=CONFIG.with_name('rcm-theme.txt')
+  try:
+   with tempfile.NamedTemporaryFile(mode='w',encoding='ascii',dir=path.parent,delete=False) as out:
+    out.write(self.theme.get())
+   try:os.replace(out.name,path)
+   finally:pathlib.Path(out.name).unlink(missing_ok=True)
+  except OSError as exc:
+   messagebox.showwarning('Theme','Theme changed for this session only. Could not save your choice.\n'+str(exc),parent=self.r)
  def set_theme(self,dark):
   self.theme.set('Dark' if dark else 'Light'); s=ttk.Style(); s.theme_use('clam'); bg='#222b36' if dark else '#f1f4f8'; fg='#f1f5f9' if dark else '#182536'; field='#16202a' if dark else '#ffffff'; s.configure('.',background=bg,foreground=fg,font=('TkDefaultFont',10)); s.configure('TButton',padding=6,background='#42546a' if dark else '#dce6f2',foreground=fg); s.map('TButton',foreground=[('disabled','#8a94a2'),('active',fg)],background=[('active','#506780' if dark else '#c2d6ed')]); s.configure('Treeview',background=field,fieldbackground=field,foreground=fg,rowheight=26); s.configure('Treeview.Heading',font=('TkDefaultFont',10,'bold')); s.map('Treeview',background=[('selected','#305a85')],foreground=[('selected','white')]); s.configure('TCombobox',fieldbackground=field,foreground=fg); s.map('TCombobox',fieldbackground=[('readonly',field)],foreground=[('readonly',fg)]); self.r.configure(bg=bg); self.colors=(field,fg)
   for state,light,night in [('checking','#145da0','#93c5fd'),('current','#166534','#86efac'),

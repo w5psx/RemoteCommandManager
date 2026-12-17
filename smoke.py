@@ -41,6 +41,21 @@ def check_device_fields():
 
 with tempfile.TemporaryDirectory() as tmp:
     check_device_fields()
+    import sys
+    config = Path(tmp)/'profiles.json'
+    config.write_text('{}')
+    for expected,choice in [('Light','Dark'),('Dark','Light'),('Light','Dark')]:
+        subprocess.run([sys.executable,'-c','''
+import tkinter as tk, remote_manager as m, sys
+m.CONFIG = m.pathlib.Path(sys.argv[1])
+root = tk.Tk()
+app = m.App(root)
+assert app.theme.get() == sys.argv[2]
+assert app.cmd.cget('background') == ('#16202a' if sys.argv[2]=='Dark' else '#ffffff')
+app.choose_theme(sys.argv[3]=='Dark')
+root.destroy()
+''',str(config),expected,choice],env=dict(os.environ,RCM_SMOKE_TEST='1'),check=True,timeout=30)
+    assert config.read_text()=='{}'
     root = Path(tmp)
     name = 'RemoteCommandManager-'+TAG+u.BINARY_SUFFIX
     candidate = root/name
@@ -53,6 +68,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy2(runner,installed)
     for file in ['devices.json','update-settings.json','dummy-ssh-key']:
         (root/file).write_text('{}')
+    assert (root/'rcm-theme.txt').read_text()=='Dark'
     saved = {f:f.read_bytes() for f in root.iterdir() if f not in (candidate,runner,installed)}
     with patch.object(u,'FROZEN',True), patch.object(u,'VERSION','0.0.1'), patch.object(u,'ROOT',root), patch.object(u,'request',lambda url:io.BytesIO(responses[url])):
         temp,bundle = u.prepare(*u.latest(u.REPOSITORY))
